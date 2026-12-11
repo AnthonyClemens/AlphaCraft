@@ -11,6 +11,7 @@
 #include <rendering/Cursor.h>
 #include <rendering/PolyGen.h>
 #include <rendering/TextureMap.h>
+#include <rendering/VBOCache.h>
 #include <rendering/WorldRenderer.h>
 
 #include <citro3d.h>
@@ -120,6 +121,7 @@ void Renderer_Render() {
 	float iod = osGet3DSliderState() * PLAYER_HALFEYEDIFF;
 
 	C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+	VBOCache_NextFrame();
 
 	if (*gamestate == GameState_Playing || *gamestate == GameState_Loading) PolyGen_Harvest();
 

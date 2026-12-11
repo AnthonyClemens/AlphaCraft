@@ -254,6 +254,7 @@ int main() {
 		}
 		Gui_InputData(inputData);
 		Music_Update(dt, gamestate == GameState_Playing);
+		Sound_Update();
 	}
 
 	if (gamestate != GameState_SelectWorld) releaseWorld(&chunkWorker, &savemgr, world);

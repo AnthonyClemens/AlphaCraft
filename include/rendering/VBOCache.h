@@ -4,6 +4,7 @@
 
 void VBOCache_Init();
 void VBOCache_Deinit();
+void VBOCache_NextFrame();  // call once per frame, after C3D_FrameBegin
 
 typedef struct {
 	size_t size;

@@ -4,6 +4,7 @@
 
 void Sound_Init(void);
 void Sound_Deinit(void);
+void Sound_Update(void);  // once per frame: frees clips that haven't played in a while
 
 // name as in romfs/sounds/index.txt, e.g. "dig/grass" or "random/pop". Picks a random variation.
 // volume 1.0 = as recorded, pitch 1.0 = normal speed. Main thread only.

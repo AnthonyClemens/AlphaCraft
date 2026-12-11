@@ -16,11 +16,14 @@
 #define SOUND_LIMIT 96
 #define SOUND_NAME_SIZE 48
 #define SOUND_VARIATIONS 8
+#define SOUND_KEEP_MS 60000  // a clip unused this long is freed
+#define SOUND_SWEEP_MS 1000
 
 typedef struct {
 	int16_t* samples;
 	uint32_t frames;
 	uint32_t rate;
+	uint64_t lastPlayed;  // osGetTime()
 	bool failed;
 } Clip;
 
@@ -61,22 +64,31 @@ static void loadIndex(void) {
 static uint32_t readU32(const uint8_t* p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 static uint16_t readU16(const uint8_t* p) { return p[0] | p[1] << 8; }
 
-// 16-bit mono PCM only
-static bool loadWav(const char* path, Clip* clip) {
+// 16-bit mono PCM only. Sets clip->failed for a missing or unusable file; out of memory is retried later.
+static void loadWav(const char* path, Clip* clip) {
 	FILE* f = fopen(path, "rb");
-	if (!f) return false;
+	if (!f) {
+		clip->failed = true;
+		return;
+	}
 	fseek(f, 0, SEEK_END);
 	long size = ftell(f);
 	fseek(f, 0, SEEK_SET);
 	uint8_t* data = malloc(size);
-	bool ok = data && fread(data, 1, size, f) == (size_t)size;
+	if (!data) {
+		fclose(f);
+		return;
+	}
+	bool ok = fread(data, 1, size, f) == (size_t)size;
 	fclose(f);
 	if (!ok || size < 12 || memcmp(data, "RIFF", 4) || memcmp(data + 8, "WAVE", 4)) {
 		free(data);
-		return false;
+		clip->failed = true;
+		return;
 	}
 
 	uint16_t channels = 0, bits = 0;
+	bool foundData = false;
 	for (long pos = 12; pos + 8 <= size;) {
 		uint32_t chunkSize = readU32(data + pos + 4);
 		const uint8_t* body = data + pos + 8;
@@ -85,6 +97,7 @@ static bool loadWav(const char* path, Clip* clip) {
 			clip->rate = readU32(body + 4);
 			bits = readU16(body + 14);
 		} else if (!memcmp(data + pos, "data", 4) && channels == 1 && bits == 16) {
+			foundData = true;
 			if (pos + 8 + chunkSize > (uint32_t)size) chunkSize = size - pos - 8;
 			clip->samples = linearAlloc(chunkSize);
 			if (clip->samples) {
@@ -97,7 +110,7 @@ static bool loadWav(const char* path, Clip* clip) {
 		pos += 8 + chunkSize + (chunkSize & 1);
 	}
 	free(data);
-	return clip->samples != NULL;
+	if (!foundData) clip->failed = true;
 }
 
 static SoundEntry* findSound(const char* name) {
@@ -106,18 +119,22 @@ static SoundEntry* findSound(const char* name) {
 	return NULL;
 }
 
+static void loadClip(SoundEntry* s, int index) {
+	Clip* clip = &s->clips[index];
+	if (clip->samples || clip->failed) return;
+	char path[128];
+	if (s->count > 0)
+		snprintf(path, sizeof(path), "romfs:/sounds/%s%d.wav", s->name, index + 1);
+	else
+		snprintf(path, sizeof(path), "romfs:/sounds/%s.wav", s->name);
+	loadWav(path, clip);
+}
+
 static Clip* pickClip(SoundEntry* s) {
 	int variations = s->count > 0 ? s->count : 1;
 	int pick = Xorshift32_Next(&randomState) % variations;
+	loadClip(s, pick);
 	Clip* clip = &s->clips[pick];
-	if (!clip->samples && !clip->failed) {
-		char path[128];
-		if (s->count > 0)
-			snprintf(path, sizeof(path), "romfs:/sounds/%s%d.wav", s->name, pick + 1);
-		else
-			snprintf(path, sizeof(path), "romfs:/sounds/%s.wav", s->name);
-		clip->failed = !loadWav(path, clip);
-	}
 	return clip->samples ? clip : NULL;
 }
 
@@ -157,6 +174,7 @@ void Sound_Play(const char* name, float volume, float pitch) {
 	float mix[12] = {volume, volume};
 	ndspChnSetMix(channel, mix);
 
+	clip->lastPlayed = osGetTime();
 	Voice* voice = &voices[v];
 	memset(&voice->wave, 0, sizeof(voice->wave));
 	voice->wave.data_vaddr = clip->samples;
@@ -169,6 +187,27 @@ void Sound_PlayBlock(const char* kind, Block block, float volume, float pitch) {
 	char name[SOUND_NAME_SIZE];
 	snprintf(name, sizeof(name), "%s/%s", kind, Block_SoundMaterial(block));
 	Sound_Play(name, volume, pitch);
+}
+
+static bool isPlaying(const Clip* clip) {
+	for (int i = 0; i < SOUND_VOICES; i++)
+		if (voices[i].wave.data_vaddr == clip->samples && ndspChnIsPlaying(SOUND_FIRST_CHANNEL + i)) return true;
+	return false;
+}
+
+void Sound_Update(void) {
+	static uint64_t lastSweep;
+	uint64_t now = osGetTime();
+	if (!ready || now - lastSweep < SOUND_SWEEP_MS) return;
+	lastSweep = now;
+
+	for (int i = 0; i < soundCount; i++)
+		for (int j = 0; j < SOUND_VARIATIONS; j++) {
+			Clip* clip = &sounds[i].clips[j];
+			if (!clip->samples || now - clip->lastPlayed < SOUND_KEEP_MS || isPlaying(clip)) continue;
+			linearFree(clip->samples);
+			clip->samples = NULL;
+		}
 }
 
 void Sound_Deinit(void) {
