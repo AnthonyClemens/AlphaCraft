@@ -5,23 +5,7 @@
 
 #include <world/Direction.h>
 
-typedef uint8_t Block;
-
-enum { Block_Air,
-       Block_Stone,
-       Block_Dirt,
-       Block_Grass,
-       Block_Cobblestone,
-       Block_Sand,
-       Block_Log,
-       Block_Leaves,
-       Block_Glass,
-       Block_Stonebrick,
-       Block_Brick,
-       Block_Planks,
-       Block_Wool,
-       Block_Bedrock,
-       Blocks_Count };
+#include <core/BlockId.h>
 
 void Block_Init();
 void Block_Deinit();
@@ -34,4 +18,4 @@ void Block_GetColor(Block block, uint8_t metadata, Direction direction, uint8_t 
 
 bool Block_Opaque(Block block, uint8_t metadata);
 
-extern const char* BlockNames[Blocks_Count];
+extern const char* BlockNames[BLOCK_ID_LIMIT];  // NULL for unused IDs

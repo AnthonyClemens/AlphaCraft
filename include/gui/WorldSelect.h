@@ -14,6 +14,7 @@ void WorldSelect_Init();
 void WorldSelect_Deinit();
 
 void WorldSelect_Render();
-bool WorldSelect_Update(char* out_worldpath, char* out_name, WorldGenType* worldType, bool* newWorld);
+// out_seed is only set for new worlds.
+bool WorldSelect_Update(char* out_worldpath, char* out_name, WorldGenType* worldType, int64_t* out_seed, bool* newWorld);
 
 void WorldSelect_ScanWorlds();

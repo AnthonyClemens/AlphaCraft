@@ -2,6 +2,8 @@
 
 #include <stdbool.h>
 
+#include <core/Physics.h>
+
 #include <world/World.h>
 
 #include <gui/Inventory.h>
@@ -12,14 +14,14 @@
 #include <misc/VecMath.h>
 
 #define PLAYER_EYEHEIGHT (1.65f)
-#define PLAYER_HEIGHT (1.8f)
-#define PLAYER_COLLISIONBOX_SIZE (0.65f)
 #define PLAYER_HALFEYEDIFF (0.07f)
 
 #define PLAYER_PLACE_REPLACE_TIMEOUT (0.2f)
 
 typedef struct {
 	float3 position;
+	float3 prevPosition;  // last tick, for render interpolation
+	float partialTick;
 	float pitch, yaw;
 	float bobbing, fovAdd, crouchAdd;
 	bool grounded, jumped, sprinting, flying, crouching;
@@ -30,15 +32,15 @@ typedef struct {
 	bool autoJumpEnabled;
 
 	float3 velocity;
-	float simStepAccum;
+	float3 moveInput;
 
 	float breakPlaceTimeout;
 
-	ItemStack inventory[12 + 16];
+	ItemStack inventory[50];  // 10 x 5 fits the bottom screen
 
 	int quickSelectBarSlots;
 	int quickSelectBarSlot;
-	ItemStack quickSelectBar[INVENTORY_QUICKSELECT_MAXSLOTS];  // TODO: wenn die Fenstergröße verändert wird irgendwas tuen
+	ItemStack quickSelectBar[INVENTORY_QUICKSELECT_MAXSLOTS];  // TODO: do something when the window size changes
 
 	Raycast_Result viewRayCast;
 	bool blockInSeight, blockInActionRange;
@@ -46,9 +48,12 @@ typedef struct {
 
 void Player_Init(Player* player, World* world);
 
+void Player_Tick(Player* player);
+void Player_FrameUpdate(Player* player, float dt);
+// Call after ticking.
 void Player_Update(Player* player);
 
-void Player_Move(Player* player, float dt, float3 accl);
+float3 Player_RenderPosition(const Player* player);
 
 void Player_PlaceBlock(Player* player);
 void Player_BreakBlock(Player* player);

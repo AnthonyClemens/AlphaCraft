@@ -5,9 +5,11 @@
 
 void Texture_Load(C3D_Tex* result, char* filename);
 
-#define TEXTURE_MAPSIZE 128
+#define TEXTURE_MAPSIZE 256
 #define TEXTURE_TILESIZE 16
 #define TEXTURE_MAPTILES (TEXTURE_MAPSIZE / TEXTURE_TILESIZE)
+// Icon UVs are int16 where 32768 = the whole atlas.
+#define TEXTURE_UV_PER_PIXEL (32768 / TEXTURE_MAPSIZE)
 
 typedef struct {
 	uint32_t textureHash;

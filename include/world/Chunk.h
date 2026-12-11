@@ -38,7 +38,7 @@ typedef enum {
 } ChunkGenProgress;
 
 typedef struct {
-	// Die Gesamtanzahl! >= graphicalTasksRunning
+	// The total count! >= graphicalTasksRunning
 	uint32_t tasksRunning;
 	uint32_t graphicalTasksRunning;
 
@@ -112,7 +112,7 @@ inline void Chunk_SetBlock(Chunk* chunk, int x, int y, int z, Block block) {
 	cluster->blocks[x][y - (y / CHUNK_SIZE * CHUNK_SIZE)][z] = block;
 	Chunk_SetMetadata(chunk, x, y, z, 0);
 	/*++cluster->revision;
-	++chunk->revision;*/  // durch das Setzen der Metadaten wird das sowieso erhöht
+	++chunk->revision;*/  // setting the metadata increments these anyway
 }
 inline void Chunk_SetBlockAndMeta(Chunk* chunk, int x, int y, int z, Block block, uint8_t metadata) {
 	Cluster* cluster = &chunk->clusters[y / CHUNK_SIZE];

@@ -50,7 +50,7 @@ void Hand_Draw(int projUniform, C3D_Mtx* projection, ItemStack stack, Player* pl
 			Block_GetTexture(stack.block, i, stack.meta, iconUV);
 			Block_GetColor(stack.block, stack.meta, i, color);
 
-#define oneDivIconsPerRow (32768 / 8)
+#define oneDivIconsPerRow (32768 / TEXTURE_MAPTILES)
 #define halfTexel (6)
 
 			for (int j = 0; j < 6; j++) {
@@ -67,7 +67,7 @@ void Hand_Draw(int projUniform, C3D_Mtx* projection, ItemStack stack, Player* pl
 			C3D_TexBind(0, &steveTexture);
 
 			if (i == Direction_East ||
-			    i == Direction_West) {  // eines der dümmsten Dinge, die ich jemals in meinem Leben getan habe
+			    i == Direction_West) {  // one of the dumbest things I've ever done in my life
 				const int16_t uvRotationTable[2][2][2][2] = {
 				    {{{0, 1}, {0, 0}}, {{1, 1}, {1, 0}}}, {{{1, 0}, {1, 1}}, {{0, 0}, {0, 1}}},
 				};

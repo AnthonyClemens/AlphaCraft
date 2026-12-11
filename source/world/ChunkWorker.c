@@ -7,10 +7,6 @@
 void ChunkWorker_Init(ChunkWorker* chunkworker) {
 	WorkQueue_Init(&chunkworker->queue);
 
-	if (R_FAILED(APT_SetAppCpuTimeLimit(30))) {
-		Crash("Couldn't set AppCpuTimeLimit");
-	}
-
 	for (int i = 0; i < WorkerItemTypes_Count; i++) vec_init(&chunkworker->handler[i]);
 
 	s32 prio;

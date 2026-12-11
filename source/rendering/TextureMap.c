@@ -135,14 +135,14 @@ void Texture_MapInit(Texture_Map* map, const char** files, int num_files) {
 	const int maxSize = 4 * TEXTURE_MAPSIZE * TEXTURE_MAPSIZE;
 
 	uint32_t* buffer = (uint32_t*)linearAlloc(maxSize);
-	for (int i = 0; i < maxSize; i++) buffer[i] = 0x000000FF;
+	for (int i = 0; i < TEXTURE_MAPSIZE * TEXTURE_MAPSIZE; i++) buffer[i] = 0x000000FF;  // maxSize is bytes, not pixels
 
 	int filei = 0;
 	const char* filename = files[filei];
 	int c = 0;
 	while (filename != NULL && c < (TEXTURE_MAPTILES * TEXTURE_MAPTILES) && filei < num_files) {
-		uint32_t* image;
-		unsigned w, h;
+		uint32_t* image = NULL;  // lodepng leaves it untouched when the file is missing
+		unsigned w = 0, h = 0;
 		uint32_t error = lodepng_decode32_file((uint8_t**)&image, &w, &h, filename);
 		if (w == TEXTURE_TILESIZE && h == TEXTURE_TILESIZE && image != NULL && !error) {
 			for (int x = 0; x < TEXTURE_TILESIZE; x++) {
@@ -154,8 +154,8 @@ void Texture_MapInit(Texture_Map* map, const char** files, int num_files) {
 
 			Texture_MapIcon* icon = &map->icons[c];
 			icon->textureHash = hash(filename);
-			icon->u = 256 * locX;
-			icon->v = 256 * locY;
+			icon->u = TEXTURE_UV_PER_PIXEL * locX;
+			icon->v = TEXTURE_UV_PER_PIXEL * locY;
 
 			// printf("Stiched texture %s(hash: %u) at %d, %d\n", filename, icon->textureHash, locX, locY);
 

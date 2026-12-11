@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdbool.h>
+
 #include <world/World.h>
 #include <entity/Player.h>
 #include <world/WorkQueue.h>
@@ -10,3 +12,6 @@ void WorldRenderer_Init(Player* player_, World* world_, WorkQueue* workqueue_, i
 void WorldRenderer_Deinit();
 
 void WorldRenderer_Render(float iod);
+
+// Queues mesh builds for chunks that changed. True once every loaded chunk's mesh is current.
+bool WorldRenderer_UpdateMeshes();

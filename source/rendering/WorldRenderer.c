@@ -10,6 +10,7 @@
 #include <citro3d.h>
 
 #include <rendering/Clouds.h>
+#include <rendering/Renderer.h>
 #include <rendering/Hand.h>
 
 static Player* player;
@@ -67,7 +68,7 @@ void WorldRenderer_Init(Player* player_, World* world_, WorkQueue* workqueue_, i
 	}
 	FogLut_FromArray(&fogLut, data);
 	C3D_FogGasMode(GPU_FOG, GPU_PLAIN_DENSITY, false);
-	C3D_FogColor(0xffd990);
+	C3D_FogColor(SKY_COLOR_FOG);
 	C3D_FogLutBind(&fogLut);
 
 	Clouds_Init();
@@ -82,8 +83,41 @@ void WorldRenderer_Deinit() {
 	Clouds_Deinit();
 }
 
+bool WorldRenderer_UpdateMeshes() {
+	// Build textured meshes from the player's cache center outward. The worker
+	// drains its queue from the end, so keep farther rings blocked until this
+	// ring's dirty chunks have finished.
+	for (int radius = 0; radius < CHUNKCACHE_SIZE / 2; radius++) {
+		bool ringPending = false;
+		for (int x = 1; x < CHUNKCACHE_SIZE - 1; x++) {
+			for (int z = 1; z < CHUNKCACHE_SIZE - 1; z++) {
+				int dx = x - CHUNKCACHE_SIZE / 2;
+				int dz = z - CHUNKCACHE_SIZE / 2;
+				if (dx < 0) dx = -dx;
+				if (dz < 0) dz = -dz;
+				int distance = dx > dz ? dx : dz;
+				if (distance != radius) continue;
+
+				Chunk* chunk = world->chunkCache[x][z];
+				if (chunk->revision == chunk->displayRevision && !chunk->forceVBOUpdate) continue;
+				ringPending = true;
+				if (chunk->tasksRunning) continue;
+
+				bool clear = true;
+				for (int xOff = -1; xOff < 2 && clear; xOff++)
+					for (int zOff = -1; zOff < 2 && clear; zOff++)
+						if (world->chunkCache[x + xOff][z + zOff]->genProgress == ChunkGen_Empty) clear = false;
+
+				if (clear) WorkQueue_AddItem(workqueue, (WorkerItem){WorkerItemType_PolyGen, chunk});
+			}
+		}
+		if (ringPending) return false;
+	}
+	return true;
+}
+
 static void renderWorld() {
-	C3D_FogColor(0xffd990);
+	C3D_FogColor(SKY_COLOR_FOG);
 
 	memset(chunkRendered, 0, sizeof(chunkRendered));
 
@@ -156,20 +190,7 @@ static void renderWorld() {
 		}
 	}
 
-	for (int x = 1; x < CHUNKCACHE_SIZE - 1; x++) {
-		for (int z = 1; z < CHUNKCACHE_SIZE - 1; z++) {
-			Chunk* chunk = world->chunkCache[x][z];
-
-			if ((chunk->revision != chunk->displayRevision || chunk->forceVBOUpdate) && !chunk->tasksRunning) {
-				bool clear = true;
-				for (int xOff = -1; xOff < 2 && clear; xOff++)
-					for (int zOff = -1; zOff < 2 && clear; zOff++)
-						if (world->chunkCache[x + xOff][z + zOff]->genProgress == ChunkGen_Empty) clear = false;
-
-				if (clear) WorkQueue_AddItem(workqueue, (WorkerItem){WorkerItemType_PolyGen, chunk});
-			}
-		}
-	}
+	WorldRenderer_UpdateMeshes();
 
 	C3D_AlphaTest(true, GPU_GEQUAL, 255);
 
@@ -194,14 +215,16 @@ static void renderWorld() {
 void WorldRenderer_Render(float iod) {
 	Camera_Update(&camera, player, iod);
 
+	float3 renderPos = Player_RenderPosition(player);
+	Clouds_Render(projectionUniform, &camera.cloudVp, renderPos, world->tickCount + (double)player->partialTick);
+	C3D_FogLutBind(&fogLut);
+
 	Hand_Draw(projectionUniform, &camera.projection, player->quickSelectBar[player->quickSelectBarSlot], player);
 	C3D_TexBind(0, Block_GetTextureMap());
 
 	C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, projectionUniform, &camera.vp);
 
 	renderWorld();
-
-	Clouds_Render(projectionUniform, &camera.vp, world, player->position.x, player->position.z);
 
 	if (player->blockInActionRange)
 		Cursor_Draw(projectionUniform, &camera.vp, world, player->viewRayCast.x, player->viewRayCast.y, player->viewRayCast.z,

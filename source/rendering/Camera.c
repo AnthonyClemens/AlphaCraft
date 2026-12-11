@@ -1,4 +1,5 @@
 #include <rendering/Camera.h>
+#include <rendering/Clouds.h>
 
 #include <world/Chunk.h>
 
@@ -17,8 +18,8 @@ void Camera_Update(Camera* cam, Player* player, float iod) {
 	float fov = cam->fov + C3D_AngleFromDegrees(12.f) * player->fovAdd;
 	Mtx_PerspStereoTilt(&cam->projection, fov, ((400.f) / (240.f)), cam->near, cam->far, iod, 1.f, false);
 
-	float3 playerHead =
-	    f3_new(player->position.x, player->position.y + PLAYER_EYEHEIGHT + sinf(player->bobbing) * 0.1f + player->crouchAdd, player->position.z);
+	float3 pos = Player_RenderPosition(player);
+	float3 playerHead = f3_new(pos.x, pos.y + PLAYER_EYEHEIGHT + sinf(player->bobbing) * 0.1f + player->crouchAdd, pos.z);
 
 	Mtx_Identity(&cam->view);
 	Mtx_RotateX(&cam->view, -player->pitch, true);
@@ -28,6 +29,10 @@ void Camera_Update(Camera* cam, Player* player, float iod) {
 	C3D_Mtx vp;
 	Mtx_Multiply(&vp, &cam->projection, &cam->view);
 	Mtx_Copy(&cam->vp, &vp);
+
+	C3D_Mtx cloudProjection;
+	Mtx_PerspStereoTilt(&cloudProjection, fov, ((400.f) / (240.f)), CLOUD_NEAR, CLOUD_FAR, iod, 1.f, false);
+	Mtx_Multiply(&cam->cloudVp, &cloudProjection, &cam->view);
 
 	C3D_FVec rowX = vp.r[0];
 	C3D_FVec rowY = vp.r[1];

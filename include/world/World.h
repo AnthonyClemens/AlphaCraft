@@ -10,13 +10,15 @@
 
 #define CHUNKCACHE_SIZE (9)
 
+#define CHUNKPRELOAD_SIZE (27)
+
 #define UNDEADCHUNKS_COUNT (2 * CHUNKCACHE_SIZE + CHUNKCACHE_SIZE * CHUNKCACHE_SIZE)
 
 #define CHUNKPOOL_SIZE (CHUNKCACHE_SIZE * CHUNKCACHE_SIZE + UNDEADCHUNKS_COUNT)
 
-typedef enum { WorldGen_Smea, WorldGen_SuperFlat, WorldGenTypes_Count } WorldGenType;
+typedef enum { WorldGen_Smea, WorldGen_SuperFlat, WorldGen_Alpha, WorldGenTypes_Count } WorldGenType;
 typedef struct {
-	uint64_t seed;
+	int64_t seed;
 	WorldGenType type;
 	union {
 		struct {
@@ -40,6 +42,8 @@ typedef struct {
 	WorkQueue* workqueue;
 
 	Xorshift32 randomTickGen;
+
+	uint32_t tickCount;
 } World;
 
 inline static int WorldToChunkCoord(int x) { return (x + (int)(x < 0)) / CHUNK_SIZE - (int)(x < 0); }
@@ -48,6 +52,8 @@ inline static int WorldToLocalCoord(int x) { return x - WorldToChunkCoord(x) * C
 void World_Init(World* world, WorkQueue* workqueue);
 
 void World_Reset(World* world);
+// Frees every chunk mesh. Main thread, worker idle.
+void World_FreeMeshes(World* world);
 
 void World_Tick(World* world);
 

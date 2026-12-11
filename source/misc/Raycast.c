@@ -65,19 +65,19 @@ bool Raycast_Cast(World* world, float3 inpos, float3 raydir, Raycast_Result* out
 	}
 
 	switch (side) {
-		case 0:  // X Achse
+		case 0:  // X axis
 			if (raydir.x > 0.f)
 				out->direction = Direction_West;
 			else
 				out->direction = Direction_East;
 			break;
-		case 1:  // Y Achse
+		case 1:  // Y axis
 			if (raydir.y > 0.f)
 				out->direction = Direction_Bottom;
 			else
 				out->direction = Direction_Top;
 			break;
-		case 2:  // Z Achse
+		case 2:  // Z axis
 			if (raydir.z > 0.f)
 				out->direction = Direction_North;
 			else

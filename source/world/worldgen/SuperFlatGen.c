@@ -8,7 +8,7 @@ void SuperFlatGen_Generate(WorkQueue* queue, WorkerItem item, void* this) {
 	SuperFlatGen* gen = this;
 	for (int y = 0; y < 17; y++) {
 		Block block = Block_Air;
-		switch (y) {  // TODO: Mit einem Lookup Table ersetzen, Superflach Gen konfigurierbar machen
+		switch (y) {  // TODO: replace with a lookup table, make the superflat generator configurable
 			case 0:
 				block = Block_Bedrock;
 				break;

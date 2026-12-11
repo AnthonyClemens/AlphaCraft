@@ -40,7 +40,7 @@ void FontLoader_Init(Font* font, const char* filename) {
 
 		C3D_TexInitVRAM(&font->texture, width, height, GPU_RGBA5551);
 
-		// Hiermit zu konvertieren funktioniert irgendwie nicht richtig
+		// Converting with this doesn't work quite right for some reason
 		C3D_SyncDisplayTransfer(
 		    (uint32_t*)imgInLinRam, GX_BUFFER_DIM(width, height), font->texture.data, GX_BUFFER_DIM(width, height),
 		    (GX_TRANSFER_FLIP_VERT(1) | GX_TRANSFER_OUT_TILED(1) | GX_TRANSFER_RAW_COPY(0) | GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGB5A1) |

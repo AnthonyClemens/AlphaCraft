@@ -1,4 +1,5 @@
 #include <rendering/PolyGen.h>
+#include <rendering/TextureMap.h>
 
 #include <gui/DebugUI.h>
 #include <rendering/VBOCache.h>
@@ -153,6 +154,16 @@ void PolyGen_Harvest() {
 
 		LightLock_Unlock(&updateLock);
 	}
+}
+
+void PolyGen_DiscardPending() {
+	LightLock_Lock(&updateLock);
+	while (vboUpdates.length > 0) {
+		VBOUpdate update = vec_pop(&vboUpdates);
+		if (update.vertices > 0) VBO_Free(update.vbo);
+		if (update.transparentVertices > 0) VBO_Free(update.transparentVBO);
+	}
+	LightLock_Unlock(&updateLock);
 }
 
 static Face faceBuffer[MAX_FACES_PER_CLUSTER];
@@ -317,13 +328,18 @@ void PolyGen_GeneratePolygons(WorkQueue* queue, WorkerItem item, void* this) {
 
 			int transparentVertices = transparentFaces * 6;
 			int verticesTotal = (currentFace * 6) - transparentVertices;
-			VBOUpdate update;
+			VBOUpdate update = {0};
 
 			if (currentFace) {
-				VBO_Block memBlock;
+				VBO_Block memBlock = {0};
 				if (verticesTotal > 0) memBlock = VBO_Alloc(verticesTotal * sizeof(WorldVertex));
-				VBO_Block transparentMem;
+				VBO_Block transparentMem = {0};
 				if (transparentFaces > 0) transparentMem = VBO_Alloc(transparentVertices * sizeof(WorldVertex));
+				if ((verticesTotal > 0 && !memBlock.memory) || (transparentVertices > 0 && !transparentMem.memory)) {
+					VBO_Free(memBlock);
+					VBO_Free(transparentMem);
+					break;
+				}
 
 				WorldVertex* opaqueData = memBlock.memory;
 				WorldVertex* transparentData = transparentMem.memory;
@@ -340,7 +356,7 @@ void PolyGen_GeneratePolygons(WorkQueue* queue, WorkerItem item, void* this) {
 					WorldVertex* data = face.transparent ? transparentData : opaqueData;
 					memcpy(data, &cube_sides_lut[face.direction * 6], sizeof(WorldVertex) * 6);
 
-#define oneDivIconsPerRow (32768 / 8)
+#define oneDivIconsPerRow (32768 / TEXTURE_MAPTILES)
 #define halfTexel (6)
 
 					uint8_t color[3];

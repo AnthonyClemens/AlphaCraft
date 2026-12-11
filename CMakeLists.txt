@@ -23,7 +23,13 @@ add_library(core STATIC
     source/core/AABB.c
     source/core/Physics.c
     source/core/PerlinNoise.c
-    source/core/Seed.c)
+    source/core/AlphaTerrain.c
+    source/core/Seed.c
+    source/core/AlphaPort.c
+    source/core/alpha/Noise.c
+    source/core/alpha/Shape.c
+    source/core/alpha/Surface.c
+    source/core/alpha/Caves.c)
 target_include_directories(core PUBLIC include)
 # Treat sloppy C as errors, and catch undefined behavior at runtime in tests.
 target_compile_options(core PRIVATE -Wall -Wextra -Werror -fsanitize=undefined)
@@ -37,7 +43,7 @@ target_link_libraries(testsupport PUBLIC core)
 target_compile_options(testsupport PRIVATE -Wall -Wextra -Werror -fsanitize=undefined)
 
 enable_testing()
-foreach(t jrandom jmath minecart clock vec3d aabb blockaccess blockid physics perlin seed)
+foreach(t jrandom jmath minecart clock vec3d aabb blockaccess blockid physics perlin seed alphaterrain alphaport)
     add_executable(test_${t} tests/test_${t}.c)
     target_link_libraries(test_${t} PRIVATE core testsupport unity)
     target_compile_options(test_${t} PRIVATE -Wall -Wextra -fsanitize=undefined)

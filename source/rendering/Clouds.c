@@ -4,39 +4,49 @@
 
 #include <sino/sino.h>
 #include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
 
 #include <rendering/TextureMap.h>
 
 #include <stdio.h>
 
+#define TEXTURE_SIZE 128
+#define CLOUD_CELL_BLOCKS 12.0
+#define CLOUD_DRIFT_BLOCKS_PER_TICK 0.05
+#define CLOUD_HALF_SIZE CLOUD_FAR
+#define TEXTURE_WORLD_SIZE (TEXTURE_SIZE * CLOUD_CELL_BLOCKS)
+
 static WorldVertex vertices[] = {{{-1, 0, -1}, {0, 0}, {255, 255, 255}, {0, 0, 0}},
-				 {{1, 0, -1}, {INT16_MAX, 0}, {255, 255, 255}, {0, 0, 0}},
-				 {{1, 0, 1}, {INT16_MAX, INT16_MAX}, {255, 255, 255}, {0, 0, 0}},
-				 {{1, 0, 1}, {INT16_MAX, INT16_MAX}, {255, 255, 255}, {0, 0, 0}},
-				 {{-1, 0, 1}, {0, INT16_MAX}, {255, 255, 255}, {0, 0, 0}},
+				 {{1, 0, -1}, {0, 0}, {255, 255, 255}, {0, 0, 0}},
+				 {{1, 0, 1}, {0, 0}, {255, 255, 255}, {0, 0, 0}},
+				 {{1, 0, 1}, {0, 0}, {255, 255, 255}, {0, 0, 0}},
+				 {{-1, 0, 1}, {0, 0}, {255, 255, 255}, {0, 0, 0}},
 				 {{-1, 0, -1}, {0, 0}, {255, 255, 255}, {0, 0, 0}}};
 
 static C3D_Tex texture;
+static C3D_FogLut fogLut;
 static WorldVertex* cloudVBO;
-
-#define TEXTURE_SIZE 64
 
 void Clouds_Init() {
 	uint8_t* map = (uint8_t*)malloc(TEXTURE_SIZE * TEXTURE_SIZE);
 	for (int i = 0; i < TEXTURE_SIZE; i++) {
 		for (int j = 0; j < TEXTURE_SIZE; j++) {
-			float noise = sino_2d(j * 0.2f, i * 0.3f);
-			for (int k = 1; k < 3; k++) {
-				noise += sino_2d(j * 0.15f / 1, i * 0.2f / 1);
-			}
-			map[j + i * TEXTURE_SIZE] = (noise / 3.f > 0.2f) * 15 | (15 << 4);
+			// Features a few cells wide, roughly a third of the sky covered.
+			float noise = sino_2d(j * 0.22f, i * 0.22f) + 0.2f * sino_2d(j * 0.9f + 17.f, i * 0.9f + 31.f);
+			map[j + i * TEXTURE_SIZE] = (noise / 1.2f > 0.2f) * 15 | (15 << 4);
 		}
 	}
 	C3D_TexInit(&texture, TEXTURE_SIZE, TEXTURE_SIZE, GPU_LA4);
 	C3D_TexSetWrap(&texture, GPU_REPEAT, GPU_REPEAT);
+	C3D_TexSetFilter(&texture, GPU_NEAREST, GPU_NEAREST);
 	Texture_TileImage8(map, texture.data, TEXTURE_SIZE);
 
 	free(map);
+
+	// Clear until ~200 blocks, gone by CLOUD_FAR, so the edge of the layer is never visible.
+	FogLut_Exp(&fogLut, 1.f / 280.f, 4.f, CLOUD_NEAR, CLOUD_FAR);
 
 	cloudVBO = linearAlloc(sizeof(vertices));
 	memcpy(cloudVBO, vertices, sizeof(vertices));
@@ -47,43 +57,35 @@ void Clouds_Deinit() {
 	linearFree(cloudVBO);
 }
 
-void Clouds_Render(int projUniform, C3D_Mtx* projectionview, World* world, float tx, float tz) {
+// Wrapped to [-0.5, 0.5) so the int16 UVs never overflow.
+static double wrappedTexCoord(double worldPos) {
+	double t = worldPos / TEXTURE_WORLD_SIZE;
+	return t - floor(t + 0.5);
+}
+
+void Clouds_Render(int projUniform, C3D_Mtx* projectionview, float3 viewPos, double timeTicks) {
 	C3D_Mtx model;
 	Mtx_Identity(&model);
-	Mtx_Translate(&model, tx, 90.f, tz, true);
-	Mtx_Scale(&model, 60.f, 60.f, 60.f);
+	Mtx_Translate(&model, viewPos.x, CLOUD_HEIGHT, viewPos.z, true);
+	Mtx_Scale(&model, CLOUD_HALF_SIZE, 1.f, CLOUD_HALF_SIZE);
 
+	// Drawn first as background: different depth range than the world, so no depth test or write.
+	C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
+	C3D_FogLutBind(&fogLut);
 	C3D_CullFace(GPU_CULL_NONE);
 
 	C3D_AlphaTest(true, GPU_GREATER, 0);
 
 	C3D_TexBind(0, &texture);
 
-	const int stepX = 4;
-	const int stepZ = 6;
-	if (((int)cloudVBO[0].uv[0]) - stepX < -INT16_MAX) {
-		for (int i = 0; i < 6; i++) {
-			if (cloudVBO[i].xyz[0] == -1)
-				cloudVBO[i].uv[0] = 0;
-			else
-				cloudVBO[i].uv[0] = INT16_MAX;
-		}
-	} else {
-		for (int i = 0; i < 6; i++) {
-			cloudVBO[i].uv[0] -= stepX;
-		}
-	}
-	if (((int)cloudVBO[0].uv[1]) + stepZ > INT16_MAX) {
-		for (int i = 0; i < 6; i++) {
-			if (cloudVBO[i].xyz[2] == 1)
-				cloudVBO[i].uv[1] = -INT16_MAX;
-			else
-				cloudVBO[i].uv[1] = 0;
-		}
-	} else {
-		for (int i = 0; i < 6; i++) {
-			cloudVBO[i].uv[1] += stepZ;
-		}
+	// The quad follows the camera, but UVs come from world position so the clouds stay put and drift west.
+	double drift = timeTicks * CLOUD_DRIFT_BLOCKS_PER_TICK;
+	double centerU = wrappedTexCoord(viewPos.x + drift);
+	double centerV = wrappedTexCoord(viewPos.z);
+	double halfSpan = CLOUD_HALF_SIZE / TEXTURE_WORLD_SIZE;
+	for (int i = 0; i < 6; i++) {
+		cloudVBO[i].uv[0] = (int16_t)((centerU + cloudVBO[i].xyz[0] * halfSpan) * INT16_MAX);
+		cloudVBO[i].uv[1] = (int16_t)((centerV + cloudVBO[i].xyz[2] * halfSpan) * INT16_MAX);
 	}
 	GSPGPU_FlushDataCache(cloudVBO, sizeof(vertices));
 
@@ -101,4 +103,5 @@ void Clouds_Render(int projUniform, C3D_Mtx* projectionview, World* world, float
 	C3D_CullFace(GPU_CULL_BACK_CCW);
 
 	C3D_AlphaTest(false, GPU_GREATER, 0);
+	C3D_DepthTest(true, GPU_GREATER, GPU_WRITE_ALL);
 }

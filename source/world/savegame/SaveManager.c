@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include <world/savegame/SaveManager.h>
 
 #include <dirent.h>
@@ -50,6 +51,8 @@ void SaveManager_Load(SaveManager* mgr, char* path) {
 		else
 			mgr->world->genSettings.type = WorldGen_SuperFlat;
 
+		mgr->world->genSettings.seed = mpack_elvis(root, "seed", i64, 28112000);
+
 		mpack_node_t player = mpack_node_array_at(mpack_node_map_cstr(root, "players"), 0);
 
 		mgr->player->position.x = mpack_node_float(mpack_node_map_cstr(player, "x"));
@@ -72,7 +75,7 @@ void SaveManager_Load(SaveManager* mgr, char* path) {
 void SaveManager_Unload(SaveManager* mgr) {
 	mpack_writer_t writer;
 	mpack_writer_init_file(&writer, "level.mp");
-	mpack_start_map(&writer, 3);
+	mpack_start_map(&writer, 4);
 
 	mpack_write_cstr(&writer, "name");
 	mpack_write_cstr(&writer, mgr->world->name);
@@ -105,6 +108,9 @@ void SaveManager_Unload(SaveManager* mgr) {
 	mpack_write_cstr(&writer, "worldType");
 	mpack_write_uint(&writer, mgr->world->genSettings.type);
 
+	mpack_write_cstr(&writer, "seed");
+	mpack_write_i64(&writer, mgr->world->genSettings.seed);
+
 	mpack_finish_map(&writer);
 
 	mpack_error_t err = mpack_writer_destroy(&writer);
@@ -125,6 +131,17 @@ static SuperChunk* fetchSuperChunk(SaveManager* mgr, int x, int z) {
 			return mgr->superchunks.data[i];
 		}
 	}
+	// Each open superchunk holds a file handle, and the 3DS only allows a few. Close the far ones;
+	// they reopen from disk if a late save or load still needs them.
+	for (int i = mgr->superchunks.length - 1; i >= 0; i--) {
+		SuperChunk* old = mgr->superchunks.data[i];
+		if (abs(old->x - x) > 1 || abs(old->z - z) > 1) {
+			SuperChunk_Deinit(old);
+			free(old);
+			vec_splice(&mgr->superchunks, i, 1);
+		}
+	}
+
 	SuperChunk* superchunk = (SuperChunk*)malloc(sizeof(SuperChunk));
 	SuperChunk_Init(superchunk, x, z);
 	vec_push(&mgr->superchunks, superchunk);

@@ -22,6 +22,7 @@ void World_Init(World* world, WorkQueue* workqueue) {
 }
 
 void World_Reset(World* world) {
+	world->tickCount = 0;
 	world->cacheTranslationX = 0;
 	world->cacheTranslationZ = 0;
 
@@ -34,6 +35,19 @@ void World_Reset(World* world) {
 	}
 
 	world->randomTickGen = Xorshift32_New();
+}
+
+static void freeChunkMeshes(Chunk* chunk) {
+	for (int i = 0; i < CLUSTER_PER_CHUNK; i++) {
+		Cluster* cluster = &chunk->clusters[i];
+		if (cluster->vertices > 0) VBO_Free(cluster->vbo);
+		if (cluster->transparentVertices > 0) VBO_Free(cluster->transparentVBO);
+		cluster->vertices = cluster->transparentVertices = 0;
+	}
+}
+
+void World_FreeMeshes(World* world) {
+	for (size_t i = 0; i < CHUNKPOOL_SIZE; i++) freeChunkMeshes(&world->chunkPool[i]);
 }
 
 Chunk* World_LoadChunk(World* world, int x, int z) {
@@ -52,6 +66,7 @@ Chunk* World_LoadChunk(World* world, int x, int z) {
 			Chunk* chunk = world->freeChunks.data[i];
 			vec_splice(&world->freeChunks, i, 1);
 
+			freeChunkMeshes(chunk);  // Chunk_Init wipes the pointers, so free them first
 			Chunk_Init(chunk, x, z);
 			WorkQueue_AddItem(world->workqueue, (WorkerItem){WorkerItemType_Load, chunk});
 
@@ -201,12 +216,30 @@ void World_UpdateChunkCache(World* world, int orginX, int orginZ) {
 }
 
 void World_Tick(World* world) {
+	world->tickCount++;
+	// Generate one cache ring at a time, starting at the player. This keeps the
+	// renderer's center 3x3 neighborhood ready before distant chunks.
+	for (int radius = 0; radius <= CHUNKCACHE_SIZE / 2; radius++) {
+		bool ringPending = false;
+		for (int x = 0; x < CHUNKCACHE_SIZE; x++)
+			for (int z = 0; z < CHUNKCACHE_SIZE; z++) {
+				int dx = x - CHUNKCACHE_SIZE / 2;
+				int dz = z - CHUNKCACHE_SIZE / 2;
+				if (dx < 0) dx = -dx;
+				if (dz < 0) dz = -dz;
+				int distance = dx > dz ? dx : dz;
+				Chunk* chunk = world->chunkCache[x][z];
+				if (distance == radius && chunk->genProgress == ChunkGen_Empty) {
+					ringPending = true;
+					if (!chunk->tasksRunning) WorkQueue_AddItem(world->workqueue, (WorkerItem){WorkerItemType_BaseGen, chunk});
+				}
+			}
+		if (ringPending) break;
+	}
+
 	for (int x = 0; x < CHUNKCACHE_SIZE; x++)
 		for (int z = 0; z < CHUNKCACHE_SIZE; z++) {
 			Chunk* chunk = world->chunkCache[x][z];
-
-			if (chunk->genProgress == ChunkGen_Empty && !chunk->tasksRunning)
-				WorkQueue_AddItem(world->workqueue, (WorkerItem){WorkerItemType_BaseGen, chunk});
 
 			if (x > 0 && z > 0 && x < CHUNKCACHE_SIZE - 1 && z < CHUNKCACHE_SIZE - 1 &&
 			    chunk->genProgress == ChunkGen_Terrain && !chunk->tasksRunning) {
@@ -214,7 +247,7 @@ void World_Tick(World* world) {
 				for (int xOff = -1; xOff < 2 && clear; xOff++)
 					for (int zOff = -1; zOff < 2 && clear; zOff++) {
 						Chunk* borderChunk = world->chunkCache[x + xOff][z + zOff];
-						if (borderChunk->genProgress == ChunkGen_Empty || !borderChunk->tasksRunning) clear = false;
+						if (borderChunk->genProgress == ChunkGen_Empty || borderChunk->tasksRunning) clear = false;
 					}
 				if (clear) WorkQueue_AddItem(world->workqueue, (WorkerItem){WorkerItemType_Decorate, chunk});
 

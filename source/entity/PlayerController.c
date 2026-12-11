@@ -8,7 +8,7 @@
 #include <ini/ini.h>
 #include <unistd.h>
 
-#ifdef _3DS
+#ifdef __3DS__
 #include <3ds.h>
 #define PLATFORM_BUTTONS 23
 const char* platform_key_names[PLATFORM_BUTTONS] = {"Not Set",    "A",		"B",	   "X",	"Y",		"L",
@@ -311,6 +311,6 @@ void PlayerController_Update(PlayerController* ctrl, InputData input, float dt) 
 		ctrl->openedCmd = true;
 	}
 
-	Player_Move(player, dt, movement);
-	Player_Update(player);
+	player->moveInput = movement;
+	Player_FrameUpdate(player, dt);
 }

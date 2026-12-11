@@ -23,7 +23,7 @@
 	 GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB8) | \
 GX_TRANSFER_SCALING(GX_TRANSFER_SCALE_NO))
 
-#define CLEAR_COLOR_SKY 0x90d9ffff
+#define CLEAR_COLOR_SKY SKY_COLOR_RGBA
 #define CLEAR_COLOR_BLACK 0x000000ff
 
 static C3D_RenderTarget* renderTargets[2];
@@ -121,7 +121,7 @@ void Renderer_Render() {
 
 	C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
 
-	if (*gamestate == GameState_Playing) PolyGen_Harvest();
+	if (*gamestate == GameState_Playing || *gamestate == GameState_Loading) PolyGen_Harvest();
 
 	for (int i = 0; i < 2; i++) {
 		C3D_RenderTargetClear(renderTargets[i], C3D_CLEAR_ALL, CLEAR_COLOR_SKY, 0);
@@ -146,19 +146,19 @@ void Renderer_Render() {
 			if (iod == 0.f) SpriteBatch_PushQuad(200 / 2 - 16 / 2, 120 / 2 - 16 / 2, 0, 16, 16, 240, 0, 16, 16);
 		} else {
 			C3D_Mtx projection;
-			Mtx_PerspStereoTilt(&projection, C3D_AngleFromDegrees(90.f), ((400.f) / (240.f)), 0.22f, 4.f * CHUNK_SIZE,
+			Mtx_PerspStereoTilt(&projection, C3D_AngleFromDegrees(90.f), ((400.f) / (240.f)), CLOUD_NEAR, CLOUD_FAR,
 					    !i ? -iod : iod, 3.f, false);
 
 			C3D_Mtx view;
 			Mtx_Identity(&view);
-			Mtx_Translate(&view, 0.f, -70.f, 0.f, false);
+			Mtx_Translate(&view, 0.f, -(CLOUD_HEIGHT - 20.f), 0.f, false);
 
 			Mtx_RotateX(&view, -C3D_AngleFromDegrees(30.f), true);
 
 			C3D_Mtx vp;
 			Mtx_Multiply(&vp, &projection, &view);
 
-			Clouds_Render(world_shader_uLocProjection, &vp, world, 0.f, 0.f);
+			Clouds_Render(world_shader_uLocProjection, &vp, f3_new(0.f, 0.f, 0.f), osGetTime() / 50.0);  // world isn't ticking here
 
 			SpriteBatch_BindTexture(&logoTex);
 
@@ -183,6 +183,20 @@ void Renderer_Render() {
 
 	if (*gamestate == GameState_SelectWorld)
 		WorldSelect_Render();
+	else if(*gamestate == GameState_Loading){
+		SpriteBatch_SetScale(2);
+
+		SpriteBatch_BindGuiTexture(GuiTexture_MenuBackground);
+		for (int i = 0; i < 160 / 32 + 1; i++) {
+			for (int j = 0; j < 120 / 32 + 1; j++) {
+				SpriteBatch_PushQuadColor(i * 32, j * 32, -10, 32, 32, 0, 0, 32, 32, SHADER_RGB(12, 12, 12));
+			}
+		}
+		Gui_Offset(0, 60);
+		Gui_BeginRow(SpriteBatch_GetWidth(), 1);
+		Gui_Label(0.f, true, INT16_MAX, true, "Loading...");
+		Gui_EndRow();
+	}
 	else {
 		SpriteBatch_SetScale(2);
 		player->quickSelectBarSlots = Inventory_QuickSelectCalcSlots(160);

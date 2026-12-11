@@ -14,6 +14,8 @@
 
 #include <mpack/mpack.h>
 
+#include <core/Seed.h>
+
 #include <3ds.h>
 
 typedef struct {
@@ -108,9 +110,9 @@ static bool canceled_world_options = false;
 static bool confirmed_deletion = false;
 static bool canceled_deletion = false;
 
-static WorldGenType worldGenType = WorldGen_SuperFlat;
+static WorldGenType worldGenType = WorldGen_Alpha;
 
-static char* worldGenTypesStr[] = {"Smea", "Superflat"};
+static char* worldGenTypesStr[] = {"Smea", "Superflat", "Alpha"};
 
 static MenuState menustate = MenuState_SelectWorld;
 
@@ -198,7 +200,21 @@ void WorldSelect_Render() {
 	}
 }
 
-bool WorldSelect_Update(char* out_worldpath, char* out_name, WorldGenType* worldType, bool* newWorld) {
+static int64_t askSeed() {
+	int64_t seed;
+#ifndef _DEBUG
+	static SwkbdState swkbd;
+	static char text[32];
+	text[0] = '\0';
+	swkbdInit(&swkbd, SWKBD_TYPE_WESTERN, 2, sizeof(text) - 1);
+	swkbdSetHintText(&swkbd, "Seed (leave blank for random)");
+	if (swkbdInputText(&swkbd, text, sizeof(text)) == SWKBD_BUTTON_CONFIRM && Seed_FromText(text, &seed)) return seed;
+#endif
+	seed = (int64_t)(svcGetSystemTick() * 6364136223846793005ULL) ^ (int64_t)osGetTime();
+	return seed;
+}
+
+bool WorldSelect_Update(char* out_worldpath, char* out_name, WorldGenType* worldType, int64_t* out_seed, bool* newWorld) {
 	if (clicked_new_world) {
 		clicked_new_world = false;
 		menustate = MenuState_WorldOptions;
@@ -250,6 +266,7 @@ bool WorldSelect_Update(char* out_worldpath, char* out_name, WorldGenType* world
 				++length;
 			}
 
+			*out_seed = askSeed();
 			*newWorld = true;
 
 			return true;

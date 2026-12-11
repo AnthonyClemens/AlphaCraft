@@ -127,7 +127,7 @@ void SpriteBatch_PushIcon(Block block, uint8_t metadata, int x, int y, int z) {
 			    FVec3_New((float)vertices[k].xyz[0] - 0.5f, (float)vertices[k].xyz[1] - 0.5f, (float)vertices[k].xyz[2] - 0.5f);
 			C3D_FVec v = Mtx_MultiplyFVec3(&iconModelMtx, p);
 			vertices[k].xyz[0] = FastFloor(v.x * 20.f * guiScale) + (x + 16) * guiScale;
-			vertices[k].xyz[1] = -FastFloor(v.y * 20.f * guiScale) + (y + 16) * guiScale;  // invertieren auf der Y-Achse
+			vertices[k].xyz[1] = -FastFloor(v.y * 20.f * guiScale) + (y + 16) * guiScale;  // flip on the Y axis
 		}
 
 		WorldVertex bottomLeft = vertices[i * 6 + 0];
@@ -143,8 +143,8 @@ void SpriteBatch_PushIcon(Block block, uint8_t metadata, int x, int y, int z) {
 
 #define unpackP(x) (x).xyz[0], (x).xyz[1]
 		vec_push(&cmdList, ((Sprite){z, texture, unpackP(topLeft), unpackP(topRight), unpackP(bottomLeft), unpackP(bottomRight),
-					     iconUV[0] / 256, iconUV[1] / 256 + TEXTURE_TILESIZE, iconUV[0] / 256 + TEXTURE_TILESIZE,
-					     iconUV[1] / 256, color16}));
+					     iconUV[0] / TEXTURE_UV_PER_PIXEL, iconUV[1] / TEXTURE_UV_PER_PIXEL + TEXTURE_TILESIZE,
+					     iconUV[0] / TEXTURE_UV_PER_PIXEL + TEXTURE_TILESIZE, iconUV[1] / TEXTURE_UV_PER_PIXEL, color16}));
 
 #undef unpackP
 	}
