@@ -2,4 +2,7 @@
 
 typedef enum { GameState_SelectWorld, GameState_Playing } GameState;
 
-#define CRAFTUS_VERSION_STR "0.3 Pre 2"
+// Set by APP_VERSION in the Makefile.
+#ifndef APP_VERSION_STR
+#define APP_VERSION_STR "0.0.2-dev"
+#endif

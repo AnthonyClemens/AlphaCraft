@@ -27,14 +27,15 @@ include $(DEVKITARM)/3ds_rules
 #     - icon.png
 #     - <libctru folder>/default_icon.png
 #---------------------------------------------------------------------------------
-TARGET		:=	$(notdir $(CURDIR))
+TARGET		:=	AlphaCraft
 SOURCES		:=	source source/misc source/world/worldgen source/blocks source/rendering source/gui source/world source/world/savegame source/entity source/savegame dependencies/mpack dependencies/vec dependencies/sino dependencies/lodepng dependencies/miniz dependencies/ini
 DATA		:=	data
 INCLUDES	:=	dependencies include
 ROMFS		:=	romfs
 
-APP_AUTHOR	:= RSDuck
-APP_TITLE	:= Craftus Reloaded
+APP_AUTHOR	:= Anthony Clemens
+APP_TITLE	:= AlphaCraft
+APP_VERSION	:= 0.0.2
 APP_DESCRIPTION := A Minecraft clone for 3DS
 ICON		:=	icon/craftusreloaded.png
 
@@ -56,9 +57,9 @@ ARCH	:=	-march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
 
 CFLAGS	:=	-g -Wall -mword-relocations \
 			 -ffunction-sections $(CFLAGS_ADD)\
-			$(ARCH) -save-temps
+			$(ARCH)
 
-CFLAGS	+=	$(INCLUDE) -DARM11 -D_3DS
+CFLAGS	+=	$(INCLUDE) -DARM11 -D_3DS -DAPP_VERSION_STR=\"$(APP_VERSION)\"
 
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions -std=gnu++11
 
@@ -156,7 +157,7 @@ run:
 	@echo running...
 	@3dslink $(TARGET).3dsx
 make_cia:
-	@makerom -f cia -o $(TARGET).cia -rsf $(TARGET).rsf -target t -exefslogo -elf $(TARGET).elf -icon $(TARGET).smdh -banner banner.bin
+	@makerom -f cia -o $(TARGET).cia -rsf alphacraft.rsf -major $(word 1,$(subst ., ,$(APP_VERSION))) -minor $(word 2,$(subst ., ,$(APP_VERSION))) -micro $(word 3,$(subst ., ,$(APP_VERSION))) -target t -exefslogo -elf $(TARGET).elf -icon $(TARGET).smdh -banner banner.bin
 	@echo built ... $(TARGET).cia
 
 #---------------------------------------------------------------------------------

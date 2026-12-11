@@ -6,3 +6,13 @@ debug_build
 .vscode/*
 .vs
 *.cia
+build-host
+!.vscode/tasks.json
+.texport_backup
+__pycache__
+.pytest_cache
+!.vscode/c_cpp_properties.json
+!.vscode/settings.json
+*.zip
+tools*
+docs*

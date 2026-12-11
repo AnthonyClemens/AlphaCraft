@@ -1,0 +1,6 @@
+{
+  // This is a C project: don't let IntelliSense parse headers as C++.
+  "files.associations": {
+    "*.h": "c"
+  }
+}

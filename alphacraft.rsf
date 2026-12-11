@@ -1,6 +1,6 @@
 BasicInfo:
-  Title                   : Craftus Reloaded
-  ProductCode             : CTR-P-CTAP
+  Title                   : AlphaCraft
+  ProductCode             : CTR-P-ACFT
   Logo                    : Nintendo # Nintendo / Licensed / Distributed / iQue / iQueForSystem
 
 RomFs:
@@ -9,7 +9,7 @@ RomFs:
 
 TitleInfo:
   Category                : Application
-  UniqueId                : 0xFAB24
+  UniqueId                : 0xFAC01
 
 CardInfo:
   MediaSize               : 128MB # 128MB / 256MB / 512MB / 1GB / 2GB / 4GB

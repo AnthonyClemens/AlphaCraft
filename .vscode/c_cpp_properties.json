@@ -1,0 +1,20 @@
+{
+  "configurations": [
+    {
+      "name": "3DS (devkitARM)",
+      "compilerPath": "C:/devkitPro/devkitARM/bin/arm-none-eabi-gcc.exe",
+      "intelliSenseMode": "gcc-arm",
+      "cStandard": "gnu99",
+      "cppStandard": "gnu++11",
+      "includePath": [
+        "${workspaceFolder}/include",
+        "${workspaceFolder}/dependencies",
+        "${workspaceFolder}/build-host/_deps/unity-src/src",
+        "C:/devkitPro/libctru/include",
+        "C:/devkitPro/devkitARM/arm-none-eabi/include"
+      ],
+      "defines": ["_3DS", "__3DS__", "ARM11", "APP_VERSION_STR=\"dev\"", "UNITY_INCLUDE_DOUBLE"]
+    }
+  ],
+  "version": 4
+}

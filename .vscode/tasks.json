@@ -1,0 +1,31 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Test, build & run in Azahar",
+      "type": "shell",
+      "command": "${workspaceFolder}/run.cmd",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": ["$gcc"]
+    },
+    {
+      "label": "Run unit tests",
+      "type": "shell",
+      "command": "${workspaceFolder}/run.cmd -TestsOnly",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": ["$gcc"]
+    },
+    {
+      "label": "Build & run (skip tests)",
+      "type": "shell",
+      "command": "${workspaceFolder}/run.cmd -SkipTests",
+      "problemMatcher": ["$gcc"]
+    },
+    {
+      "label": "Test & build only",
+      "type": "shell",
+      "command": "${workspaceFolder}/run.cmd -NoRun",
+      "problemMatcher": ["$gcc"]
+    }
+  ]
+}
