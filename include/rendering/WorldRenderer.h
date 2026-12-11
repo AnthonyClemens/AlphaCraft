@@ -13,5 +13,8 @@ void WorldRenderer_Deinit();
 
 void WorldRenderer_Render(float iod);
 
+// Whether the camera is inside water, for the underwater fog and background.
+bool WorldRenderer_HeadInWater();
+
 // Queues mesh builds for chunks that changed. True once every loaded chunk's mesh is current.
 bool WorldRenderer_UpdateMeshes();

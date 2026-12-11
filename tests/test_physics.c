@@ -7,11 +7,11 @@ static const double STEP = 1.0 / 60.0;
 
 // Covers x -8..7, y 0..15, z -8..7.
 static FakeWorld world;
-static PlayerBody body;
+static EntityBody body;
 
 void setUp(void) {
 	FakeWorld_Init(&world, -8, 0, -8, 16, 16, 16);
-	body = (PlayerBody){0};
+	body = (EntityBody){.width = PLAYER_COLLISIONBOX_SIZE, .height = PLAYER_HEIGHT, .jumpVelocity = PLAYER_JUMP_VELOCITY};
 }
 void tearDown(void) {}
 
@@ -262,6 +262,117 @@ static void test_walking_off_a_ledge_without_crouching_falls(void) {
 	TEST_ASSERT_FALSE(body.grounded);
 }
 
+static void test_jump_from_the_ground(void) {
+	floorEverywhere();
+	standAt(0.5, 0.5);
+	body.crouching = true;
+	Physics_Jump(&body, (Vec3d){3, 0, 0});
+	TEST_ASSERT_EQUAL_DOUBLE(PLAYER_JUMP_VELOCITY, body.velocity.y);
+	TEST_ASSERT_EQUAL_DOUBLE(3.0, body.velocity.x);
+	TEST_ASSERT_TRUE(body.jumped);
+	TEST_ASSERT_FALSE(body.crouching);
+}
+
+static void test_no_jump_in_the_air_or_flying(void) {
+	body.position = (Vec3d){0.5, 10, 0.5};
+	Physics_Jump(&body, NO_INPUT);
+	TEST_ASSERT_EQUAL_DOUBLE(0.0, body.velocity.y);
+
+	floorEverywhere();
+	standAt(0.5, 0.5);
+	body.flying = true;
+	Physics_Jump(&body, NO_INPUT);
+	TEST_ASSERT_EQUAL_DOUBLE(0.0, body.velocity.y);
+}
+
+static void wallAtX2(int height) {
+	for (int y = 1; y <= height; y++)
+		for (int z = -8; z < 8; z++) FakeWorld_Set(&world, 2, y, z, Block_Stone);
+}
+
+static void test_auto_jump_climbs_a_1_block_step(void) {
+	floorEverywhere();
+	for (int x = 2; x < 8; x++)
+		for (int z = -8; z < 8; z++) FakeWorld_Set(&world, x, 1, z, Block_Stone);
+	standAt(1.0, 0.5);
+	body.autoJump = true;
+	steps(120, (Vec3d){4, 0, 0});
+	// Rests within one step (1/180) above the platform, like landing on the floor.
+	TEST_ASSERT_TRUE(body.position.y >= 2.0);
+	TEST_ASSERT_TRUE(body.position.y < 2.0 + 1.0 / 180.0 + 1e-9);
+	TEST_ASSERT_TRUE(body.position.x > 2.0);
+}
+
+static void test_auto_jump_off_stays_at_the_step(void) {
+	floorEverywhere();
+	wallAtX2(1);
+	standAt(1.0, 0.5);
+	steps(120, (Vec3d){4, 0, 0});
+	TEST_ASSERT_EQUAL_DOUBLE(1.0, body.position.y);
+	TEST_ASSERT_TRUE(body.position.x < 2.0);
+}
+
+static void test_auto_jump_ignores_a_2_block_wall(void) {
+	floorEverywhere();
+	wallAtX2(2);
+	standAt(1.0, 0.5);
+	body.autoJump = true;
+	steps(120, (Vec3d){4, 0, 0});
+	TEST_ASSERT_EQUAL_DOUBLE(1.0, body.position.y);
+}
+
+static void test_auto_jump_needs_room_for_the_whole_body(void) {
+	// Step at y=1, gap at y=2, ceiling at y=3: a 1.8-tall body doesn't fit on the step.
+	floorEverywhere();
+	wallAtX2(1);
+	for (int z = -8; z < 8; z++) FakeWorld_Set(&world, 2, 3, z, Block_Stone);
+	standAt(1.0, 0.5);
+	body.autoJump = true;
+	steps(120, (Vec3d){4, 0, 0});
+	TEST_ASSERT_EQUAL_DOUBLE(1.0, body.position.y);
+}
+
+static void test_a_wide_body_hits_walls_sooner(void) {
+	// 1.4 wide: right edge reaches the wall at x = 2 - 0.7.
+	floorEverywhere();
+	wallAtX2(3);
+	standAt(0.5, 0.5);
+	body.width = 1.4;
+	steps(60, (Vec3d){4, 0, 0});
+	TEST_ASSERT_TRUE(body.position.x <= 1.3);
+	TEST_ASSERT_TRUE(body.position.x > 1.3 - 4.0 / 60.0);
+}
+
+static void test_a_short_body_fits_under_a_1_block_gap(void) {
+	floorEverywhere();
+	for (int z = -8; z < 8; z++) FakeWorld_Set(&world, 2, 2, z, Block_Stone);
+	standAt(1.0, 0.5);
+	body.height = 0.9;
+	steps(60, (Vec3d){4, 0, 0});
+	TEST_ASSERT_TRUE(body.position.x > 3.0);
+}
+
+static void test_falls_through_water(void) {
+	floorEverywhere();
+	for (int y = 1; y < 6; y++) FakeWorld_Set(&world, 0, y, 0, Block_Water);
+	body.position = (Vec3d){0.5, 5, 0.5};
+	steps(120, NO_INPUT);
+	TEST_ASSERT_TRUE(body.grounded);
+	TEST_ASSERT_TRUE(body.position.y < 1.0 + 1.0 / 180.0 + 1e-9);
+}
+
+static void test_walks_through_flowers_and_torches(void) {
+	floorEverywhere();
+	for (int z = -8; z < 8; z++) {
+		FakeWorld_Set(&world, 2, 1, z, Block_Rose);
+		FakeWorld_Set(&world, 3, 1, z, Block_Torch);
+	}
+	standAt(1.0, 0.5);
+	PhysicsResult r = steps(60, (Vec3d){4, 0, 0});
+	TEST_ASSERT_FALSE(r.hitWall);
+	TEST_ASSERT_TRUE(body.position.x > 4.0);
+}
+
 int main(void) {
 	UNITY_BEGIN();
 	RUN_TEST(test_one_step_of_falling);
@@ -294,5 +405,18 @@ int main(void) {
 
 	RUN_TEST(test_crouching_stops_at_a_ledge);
 	RUN_TEST(test_walking_off_a_ledge_without_crouching_falls);
+
+	RUN_TEST(test_jump_from_the_ground);
+	RUN_TEST(test_no_jump_in_the_air_or_flying);
+	RUN_TEST(test_auto_jump_climbs_a_1_block_step);
+	RUN_TEST(test_auto_jump_off_stays_at_the_step);
+	RUN_TEST(test_auto_jump_ignores_a_2_block_wall);
+	RUN_TEST(test_auto_jump_needs_room_for_the_whole_body);
+
+	RUN_TEST(test_a_wide_body_hits_walls_sooner);
+	RUN_TEST(test_a_short_body_fits_under_a_1_block_gap);
+
+	RUN_TEST(test_falls_through_water);
+	RUN_TEST(test_walks_through_flowers_and_torches);
 	return UNITY_END();
 }

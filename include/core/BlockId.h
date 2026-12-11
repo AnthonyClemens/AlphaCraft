@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdbool.h>
 #include <stdint.h>
 
 // Minecraft Alpha 1.1.2_01 IDs. Saves store these: never change an existing value.
@@ -81,3 +82,5 @@ enum {
 };
 
 #define BLOCK_ID_LIMIT 256
+
+static inline bool Block_IsLiquid(Block block) { return block >= Block_FlowingWater && block <= Block_Lava; }

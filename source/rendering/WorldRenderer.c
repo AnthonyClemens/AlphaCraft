@@ -39,6 +39,20 @@ static vec_t(TransparentRender) transparentClusters;
 
 static C3D_FogLut fogLut;
 
+// Placeholders until measured from Alpha footage. The color is WATER_COLOR in Renderer.h.
+#define WATER_FOG_DENSITY 0.2f  // per block; with gradient 2, about 5 blocks to mostly fogged
+#define WATER_FOG_GRADIENT 2.0f
+
+static C3D_FogLut waterFogLut;
+static bool underwater;
+
+bool WorldRenderer_HeadInWater() {
+	float3 eye = Player_RenderPosition(player);
+	eye.y += PLAYER_EYEHEIGHT + player->crouchAdd;
+	Block block = World_GetBlock(world, FastFloor(eye.x), FastFloor(eye.y), FastFloor(eye.z));
+	return block == Block_Water || block == Block_FlowingWater;
+}
+
 #define clusterWasRendered(x, y, z) \
 	chunkRendered[x - (world->cacheTranslationX - (CHUNKCACHE_SIZE / 2))][y][z - (world->cacheTranslationZ - (CHUNKCACHE_SIZE / 2))]
 
@@ -70,6 +84,7 @@ void WorldRenderer_Init(Player* player_, World* world_, WorkQueue* workqueue_, i
 	C3D_FogGasMode(GPU_FOG, GPU_PLAIN_DENSITY, false);
 	C3D_FogColor(SKY_COLOR_FOG);
 	C3D_FogLutBind(&fogLut);
+	FogLut_Exp(&waterFogLut, WATER_FOG_DENSITY, WATER_FOG_GRADIENT, camera.near, camera.far);
 
 	Clouds_Init();
 }
@@ -117,7 +132,7 @@ bool WorldRenderer_UpdateMeshes() {
 }
 
 static void renderWorld() {
-	C3D_FogColor(SKY_COLOR_FOG);
+	C3D_FogColor(underwater ? WATER_COLOR_FOG : SKY_COLOR_FOG);
 
 	memset(chunkRendered, 0, sizeof(chunkRendered));
 
@@ -192,7 +207,10 @@ static void renderWorld() {
 
 	WorldRenderer_UpdateMeshes();
 
-	C3D_AlphaTest(true, GPU_GEQUAL, 255);
+	// Far clusters first so water and ice blend over what's behind them. Fully clear pixels (glass holes) are skipped.
+	C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA);
+	C3D_AlphaTest(true, GPU_GREATER, 0);
+	C3D_CullFace(GPU_CULL_NONE);  // see the water surface from below too
 
 	int i;
 	TransparentRender* render;
@@ -206,6 +224,7 @@ static void renderWorld() {
 		polysTotal += render->cluster->transparentVertices;
 	}
 	C3D_AlphaTest(false, GPU_GREATER, 0);
+	C3D_CullFace(GPU_CULL_BACK_CCW);
 
 	DebugUI_Text("Clusters drawn %d with %d steps. %d vertices", clustersDrawn, steps, polysTotal);
 	DebugUI_Text("T: %u P: %u %d", world->chunkCache[CHUNKCACHE_SIZE / 2][CHUNKCACHE_SIZE / 2]->tasksRunning,
@@ -214,10 +233,11 @@ static void renderWorld() {
 
 void WorldRenderer_Render(float iod) {
 	Camera_Update(&camera, player, iod);
+	underwater = WorldRenderer_HeadInWater();
 
 	float3 renderPos = Player_RenderPosition(player);
-	Clouds_Render(projectionUniform, &camera.cloudVp, renderPos, world->tickCount + (double)player->partialTick);
-	C3D_FogLutBind(&fogLut);
+	if (!underwater) Clouds_Render(projectionUniform, &camera.cloudVp, renderPos, world->tickCount + (double)player->partialTick);
+	C3D_FogLutBind(underwater ? &waterFogLut : &fogLut);
 
 	Hand_Draw(projectionUniform, &camera.projection, player->quickSelectBar[player->quickSelectBarSlot], player);
 	C3D_TexBind(0, Block_GetTextureMap());

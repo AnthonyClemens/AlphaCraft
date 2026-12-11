@@ -58,7 +58,8 @@ bool Raycast_Cast(World* world, float3 inpos, float3 raydir, Raycast_Result* out
 			mapZ += stepZ;
 			side = 2;
 		}
-		if (World_GetBlock(world, mapX, mapY, mapZ) != Block_Air) hit = 1;
+		Block block = World_GetBlock(world, mapX, mapY, mapZ);
+		if (block != Block_Air && !Block_IsLiquid(block)) hit = 1;  // aim through water and lava, like Alpha
 		// if (world->errFlags & World_ErrUnloadedBlockRequested) break;
 
 		if (steps++ > INF) break;

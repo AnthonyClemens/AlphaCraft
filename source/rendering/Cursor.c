@@ -2,6 +2,8 @@
 
 #include <rendering/VertexFmt.h>
 
+#include <blocks/Block.h>
+
 #include <misc/NumberUtils.h>
 
 static WorldVertex* cursorVBO;
@@ -33,7 +35,8 @@ void Cursor_Draw(int projUniform, C3D_Mtx* projectionview, World* world, int x, 
 	WorldVertex* vtx = cursorVBO;
 	for (int i = 0; i < 6; i++) {
 		const int* offset = DirectionToOffset[i];
-		if (World_GetBlock(world, x + offset[0], y + offset[1], z + offset[2]) == Block_Air) {
+		int nx = x + offset[0], ny = y + offset[1], nz = z + offset[2];
+		if (!Block_Opaque(World_GetBlock(world, nx, ny, nz), World_GetMetadata(world, nx, ny, nz))) {  // air, water, glass...
 			memcpy(vtx, &cube_sides_lut[i * 6], sizeof(WorldVertex) * 6);
 			uint8_t color = i == highlight ? 65 : 32;
 			for (int j = 0; j < 6; j++) {
@@ -45,6 +48,10 @@ void Cursor_Draw(int projUniform, C3D_Mtx* projectionview, World* world, int x, 
 			vertices += 6;
 		}
 	}
+
+	// A zero-vertex draw hangs the real GPU (emulators allow it), e.g. a block fully surrounded by water and stone.
+	if (vertices == 0) return;
+	GSPGPU_FlushDataCache(cursorVBO, vertices * sizeof(WorldVertex));
 
 	C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, projUniform, &mvp);
 

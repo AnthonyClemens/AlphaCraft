@@ -7,6 +7,11 @@
 
 #include <string.h>
 
+#define HAND_SWING_X -0.4f
+#define HAND_SWING_Y 0.2f  // how far the loop goes below and above the straight path
+#define HAND_SWING_Z -0.2f
+#define HAND_SWING_TURN_DEG 30.f  // turn toward the crosshair at the far end, by eye
+
 static WorldVertex* handVBO;
 static C3D_Tex steveTexture;
 
@@ -24,19 +29,32 @@ void Hand_Deinit() {
 void Hand_Draw(int projUniform, C3D_Mtx* projection, ItemStack stack, Player* player) {
 	C3D_Mtx pm;
 	C3D_Mtx model;
-	Mtx_Identity(&model);
-	Mtx_Translate(&model, 0.5f + sinf(player->bobbing) * 0.03f + (stack.amount == 0) * 0.2f,
-		      -0.68f + ABS(sinf(player->bobbing)) * 0.01f, -1.2f - (stack.amount == 0) * 0.4f, true);
-	Mtx_RotateX(&model, M_PI / 18.f + (stack.amount == 0) * M_PI / 5.f, true);
-	Mtx_RotateY(&model, M_PI / 18.f, true);
-	if (player->breakPlaceTimeout > -0.1f) {
-		float dist = sinf((player->breakPlaceTimeout + 0.1f) / (PLAYER_PLACE_REPLACE_TIMEOUT + 0.1f) * M_PI);
-		float h = cosf((player->breakPlaceTimeout + 0.1f) / (PLAYER_PLACE_REPLACE_TIMEOUT + 0.1f) * M_PI);
-		Mtx_RotateX(&model, -dist, true);
-		Mtx_Translate(&model, 0.f, -h * 0.3f, -dist * 0.25f, true);
+
+	bool emptyHand = stack.amount == 0;
+	float3 base = emptyHand ? f3_new(0.7f, -0.68f, -1.6f) : f3_new(0.5f, -0.68f, -1.2f);
+	float3 pos = base;
+
+	float swing = Player_SwingProgress(player);
+	float along = 0.f;
+	if (swing >= 0.f) {
+		along = sinf(swing * M_PI) * sinf(swing * M_PI);
+		float lift = sinf(swing * 2.f * M_PI);
+		pos = f3_scl(base, 1.f + along * HAND_SWING_Z / base.z);
+		pos.x += along * HAND_SWING_X;
+		pos.y += lift * HAND_SWING_Y;
 	}
-	if (stack.amount == 0) Mtx_RotateZ(&model, DEG_TO_RAD * 40.f, true);
-	Mtx_Scale(&model, 0.28f, 0.28f, stack.amount == 0 ? 0.8f : 0.28f);
+
+	float bobSide, bobUp;
+	Player_ViewBob(player, &bobSide, &bobUp);
+	pos.x -= bobSide;
+	pos.y += bobUp;
+
+	Mtx_Identity(&model);
+	Mtx_Translate(&model, pos.x, pos.y, pos.z, true);
+	Mtx_RotateX(&model, M_PI / 18.f + emptyHand * M_PI / 5.f, true);
+	Mtx_RotateY(&model, M_PI / 18.f + along * DEG_TO_RAD * HAND_SWING_TURN_DEG, true);
+	if (emptyHand) Mtx_RotateZ(&model, DEG_TO_RAD * 40.f, true);
+	Mtx_Scale(&model, 0.28f, 0.28f, emptyHand ? 0.8f : 0.28f);
 
 	Mtx_Multiply(&pm, projection, &model);
 
@@ -97,7 +115,7 @@ void Hand_Draw(int projUniform, C3D_Mtx* projection, ItemStack stack, Player* pl
 		}
 	}
 
-	C3D_AlphaTest(true, GPU_GEQUAL, 255);
+	C3D_AlphaTest(true, GPU_GREATER, 0);
 
 	C3D_BufInfo* bufInfo = C3D_GetBufInfo();
 	BufInfo_Init(bufInfo);

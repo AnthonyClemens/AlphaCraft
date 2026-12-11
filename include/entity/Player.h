@@ -24,13 +24,15 @@ typedef struct {
 	float stepDistance;  // walked since the last footstep
 	float partialTick;
 	float pitch, yaw;
-	float bobbing, fovAdd, crouchAdd;
+	float fovAdd, crouchAdd;
+	float walkDist, prevWalkDist;    // ground distance walked, drives the view bob phase
+	float bobAmount, prevBobAmount;  // 0 standing or in the air, 1 walking
+	float swingTime;                 // seconds into the arm swing, -1 when not swinging
+	bool swingQueued;
 	bool grounded, jumped, sprinting, flying, crouching;
 	World* world;
 
 	float3 view;
-
-	bool autoJumpEnabled;
 
 	float3 velocity;
 	float3 moveInput;
@@ -55,6 +57,12 @@ void Player_FrameUpdate(Player* player, float dt);
 void Player_Update(Player* player);
 
 float3 Player_RenderPosition(const Player* player);
+
+// View-space camera offset for this frame: side is to the right, up is negative while dipping.
+void Player_ViewBob(const Player* player, float* side, float* up);
+// 0..1 through the current arm swing, or -1 when not swinging.
+float Player_SwingProgress(const Player* player);
+void Player_Swing(Player* player);
 
 void Player_PlaceBlock(Player* player);
 void Player_BreakBlock(Player* player);

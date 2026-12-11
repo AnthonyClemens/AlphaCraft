@@ -9,17 +9,19 @@ void BlockEvent_RandomTick(World* world, Chunk* chunk, int x[], int y[], int z[]
 			int pz = z[k];
 			Block block = Chunk_GetBlock(chunk, px, py, pz);
 			switch (block) {
-				case Block_Dirt:
-					if (!Block_Opaque(Chunk_GetBlock(chunk, px, py + 1, pz),
-							  Chunk_GetMetadata(chunk, px, py + 1, pz))) {
+				case Block_Dirt: {
+					Block above = Chunk_GetBlock(chunk, px, py + 1, pz);
+					if (!Block_Opaque(above, Chunk_GetMetadata(chunk, px, py + 1, pz)) && !Block_IsLiquid(above))
 						Chunk_SetBlock(chunk, px, py, pz, Block_Grass);
-					}
 					break;
-				case Block_Grass:
-					if (Block_Opaque(Chunk_GetBlock(chunk, px, py + 1, pz), Chunk_GetMetadata(chunk, px, py + 1, pz))) {
+				}
+				case Block_Grass: {
+					Block above = Chunk_GetBlock(chunk, px, py + 1, pz);
+					if (Block_Opaque(Chunk_GetBlock(chunk, px, py + 1, pz), Chunk_GetMetadata(chunk, px, py + 1, pz)) && Block_IsLiquid(above)) {
 						Chunk_SetBlock(chunk, px, py, pz, Block_Dirt);
 					}
 					break;
+				}
 				default:
 					break;
 			}

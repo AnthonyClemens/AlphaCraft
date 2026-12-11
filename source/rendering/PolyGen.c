@@ -171,6 +171,12 @@ static int currentFace;
 static int transparentFaces;
 static uint8_t floodfill_visited[CHUNK_SIZE][CHUNK_SIZE][CHUNK_SIZE];
 
+// No face between two blocks of the same see-through kind, e.g. inside a lake or a glass wall.
+static bool sameSurface(Block a, Block b) {
+	if (Block_IsLiquid(a) && Block_IsLiquid(b)) return (a <= Block_Water) == (b <= Block_Water);
+	return a == b;
+}
+
 static inline void addFace(int x, int y, int z, Direction dir, Block block, uint8_t metadata, int ao, bool transparent) {
 	if (x >= 0 && y >= 0 && z >= 0 && x < CHUNK_SIZE && y < CHUNK_SIZE && z < CHUNK_SIZE) {
 		faceBuffer[currentFace++] = (Face){x, y, z, dir, block, ao, metadata, transparent};
@@ -253,7 +259,8 @@ void PolyGen_GeneratePolygons(WorkQueue* queue, WorkerItem item, void* this) {
 							visibility |= floodFill(world, item.chunk, cluster, x, y, z, xDir, yDir, zDir);
 						Block block = fastBlockFetch(world, item.chunk, cluster, x + (!x ? -1 : 1), y, z);
 						uint8_t meta = fastMetadataFetch(world, item.chunk, cluster, x + (!x ? -1 : 1), y, z);
-						if (!Block_Opaque(block, meta) && cluster->blocks[x][y][z] != Block_Air) {
+						if (!Block_Opaque(block, meta) && cluster->blocks[x][y][z] != Block_Air &&
+						    !sameSurface(cluster->blocks[x][y][z], block)) {
 							addFace(
 							    x, y, z, xDir, cluster->blocks[x][y][z], cluster->metadataLight[x][y][z] & 0xf,
 							    0,
@@ -280,7 +287,8 @@ void PolyGen_GeneratePolygons(WorkQueue* queue, WorkerItem item, void* this) {
 							visibility |= floodFill(world, item.chunk, cluster, x, y, z, xDir, yDir, zDir);
 						Block block = fastBlockFetch(world, item.chunk, cluster, x, y + (!y ? -1 : 1), z);
 						uint8_t meta = fastMetadataFetch(world, item.chunk, cluster, x, y + (!y ? -1 : 1), z);
-						if (!Block_Opaque(block, meta) && cluster->blocks[x][y][z] != Block_Air) {
+						if (!Block_Opaque(block, meta) && cluster->blocks[x][y][z] != Block_Air &&
+						    !sameSurface(cluster->blocks[x][y][z], block)) {
 							addFace(
 							    x, y, z, yDir, cluster->blocks[x][y][z], cluster->metadataLight[x][y][z] & 0xf,
 							    0,
@@ -307,8 +315,8 @@ void PolyGen_GeneratePolygons(WorkQueue* queue, WorkerItem item, void* this) {
 							visibility |= floodFill(world, item.chunk, cluster, x, y, z, xDir, yDir, zDir);
 						Block block = fastBlockFetch(world, item.chunk, cluster, x, y, z + (!z ? -1 : 1));
 						uint8_t meta = fastMetadataFetch(world, item.chunk, cluster, x, y, z + (!z ? -1 : 1));
-						if (!Block_Opaque(block, cluster->metadataLight[x][y][z] & 0xf) &&
-						    cluster->blocks[x][y][z] != Block_Air) {
+						if (!Block_Opaque(block, meta) && cluster->blocks[x][y][z] != Block_Air &&
+						    !sameSurface(cluster->blocks[x][y][z], block)) {
 							addFace(
 							    x, y, z, zDir, cluster->blocks[x][y][z], cluster->metadataLight[x][y][z] & 0xf,
 							    0,

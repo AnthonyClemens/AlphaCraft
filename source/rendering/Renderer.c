@@ -125,8 +125,11 @@ void Renderer_Render() {
 
 	if (*gamestate == GameState_Playing || *gamestate == GameState_Loading) PolyGen_Harvest();
 
+	bool inWorld = *gamestate == GameState_Playing || *gamestate == GameState_Loading;
+	u32 clearColor = inWorld && WorldRenderer_HeadInWater() ? WATER_COLOR_RGBA : CLEAR_COLOR_SKY;
+
 	for (int i = 0; i < 2; i++) {
-		C3D_RenderTargetClear(renderTargets[i], C3D_CLEAR_ALL, CLEAR_COLOR_SKY, 0);
+		C3D_RenderTargetClear(renderTargets[i], C3D_CLEAR_ALL, clearColor, 0);
 		C3D_FrameDrawOn(renderTargets[i]);
 
 		SpriteBatch_StartFrame(400, 240);

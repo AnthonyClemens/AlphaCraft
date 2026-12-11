@@ -19,9 +19,12 @@ void Camera_Update(Camera* cam, Player* player, float iod) {
 	Mtx_PerspStereoTilt(&cam->projection, fov, ((400.f) / (240.f)), cam->near, cam->far, iod, 1.f, false);
 
 	float3 pos = Player_RenderPosition(player);
-	float3 playerHead = f3_new(pos.x, pos.y + PLAYER_EYEHEIGHT + sinf(player->bobbing) * 0.1f + player->crouchAdd, pos.z);
+	float3 playerHead = f3_new(pos.x, pos.y + PLAYER_EYEHEIGHT + player->crouchAdd, pos.z);
+	float bobSide, bobUp;
+	Player_ViewBob(player, &bobSide, &bobUp);
 
 	Mtx_Identity(&cam->view);
+	Mtx_Translate(&cam->view, -bobSide, -bobUp, 0.f, true);
 	Mtx_RotateX(&cam->view, -player->pitch, true);
 	Mtx_RotateY(&cam->view, -player->yaw, true);
 	Mtx_Translate(&cam->view, -playerHead.x, -playerHead.y, -playerHead.z, true);

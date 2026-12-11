@@ -142,10 +142,8 @@ void PlayerController_Init(PlayerController* ctrl, Player* player) {
 	APT_CheckNew3DS(&isNew3ds);
 	if (isNew3ds) {
 		ctrl->controlScheme = n3ds_default_scheme;
-		ctrl->player->autoJumpEnabled = false;
 	} else {
 		ctrl->controlScheme = platform_default_scheme;
-		ctrl->player->autoJumpEnabled = true;
 	}
 
 	ctrl->openedCmd = false;
@@ -185,8 +183,6 @@ void PlayerController_Init(PlayerController* ctrl, Player* player) {
 		loadKey(openCmd);
 		loadKey(crouch);
 #undef loadKey
-
-		if (!ini_sget(cfg, "controls", "auto_jumping", "%d", &ctrl->player->autoJumpEnabled)) elementMissing = true;
 
 		ini_free(cfg);
 
@@ -228,8 +224,6 @@ void PlayerController_Init(PlayerController* ctrl, Player* player) {
 
 #undef writeKey
 
-		fprintf(f, "; 0 = disabled, 1 = enabled default: 1 for O3ds, 0 for N3ds\nautojump=%d\n", player->autoJumpEnabled);
-
 		fclose(f);
 	}
 
@@ -257,13 +251,10 @@ void PlayerController_Update(PlayerController* ctrl, InputData input, float dt) 
 	movement = f3_sub(movement, f3_scl(forwardVec, backward));
 	movement = f3_add(movement, f3_scl(rightVec, strafeRight));
 	movement = f3_sub(movement, f3_scl(rightVec, strafeLeft));
-	if (player->flying) {
-		movement = f3_add(movement, f3_new(0.f, jump, 0.f));
-		movement = f3_sub(movement, f3_new(0.f, crouch, 0.f));
-	}
+	float vertical = player->flying ? jump - crouch : 0.f;  // on the ground, jump and crouch mustn't add speed
+	movement = f3_add(movement, f3_new(0.f, vertical, 0.f));
 	if (f3_magSqr(movement) > 0.f) {
-		float speed = 4.3f * f3_mag(f3_new(-strafeLeft + strafeRight, -crouch + jump, -forward + backward));
-		player->bobbing += speed * 1.5f * dt;
+		float speed = 4.3f * f3_mag(f3_new(-strafeLeft + strafeRight, vertical, -forward + backward));
 		movement = f3_scl(f3_nrm(movement), speed);
 	}
 
