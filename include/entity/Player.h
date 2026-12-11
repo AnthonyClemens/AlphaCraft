@@ -21,6 +21,7 @@
 typedef struct {
 	float3 position;
 	float3 prevPosition;  // last tick, for render interpolation
+	float stepDistance;  // walked since the last footstep
 	float partialTick;
 	float pitch, yaw;
 	float bobbing, fovAdd, crouchAdd;

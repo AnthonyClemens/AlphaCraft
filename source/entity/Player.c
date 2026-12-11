@@ -1,9 +1,11 @@
 #include <entity/Player.h>
+#include <audio/Sound.h>
 #include <stdlib.h>
 #include <math.h>
 
 #define PHYSICS_STEPS_PER_TICK 3
 static const double PhysicsStep = 1.0 / 60.0;
+#define STEP_LENGTH 2.0f  // blocks walked between footsteps
 
 void Player_Init(Player* player, World* world) {
 	player->position = f3_new(0.f, 0.f, 0.f);
@@ -31,6 +33,7 @@ void Player_Init(Player* player, World* world) {
 	player->moveInput = f3_new(0, 0, 0);
 	player->prevPosition = player->position;
 	player->partialTick = 0.f;
+	player->stepDistance = 0.f;
 
 	player->breakPlaceTimeout = 0.f;
 
@@ -106,6 +109,21 @@ static void autoJump(Player* player, float3 before, Vec3d attempted, float3 accl
 	if (ABS(player->velocity.z) < 0.1f) player->velocity.z = 0.f;
 }
 
+static void updateFootsteps(Player* player) {
+	if (!player->grounded || player->flying) return;
+
+	float dx = player->position.x - player->prevPosition.x;
+	float dz = player->position.z - player->prevPosition.z;
+	player->stepDistance += sqrtf(dx * dx + dz * dz);
+	if (player->stepDistance < STEP_LENGTH) return;
+	player->stepDistance -= STEP_LENGTH;
+
+	Block below = World_GetBlock(player->world, FastFloor(player->position.x), FastFloor(player->position.y) - 1,
+				     FastFloor(player->position.z));
+	if (below == Block_Air) return;
+	Sound_PlayBlock("step", below, 0.2f, 0.9f + (rand() % 21) / 100.f);
+}
+
 void Player_Tick(Player* player) {
 	player->prevPosition = player->position;
 
@@ -121,6 +139,8 @@ void Player_Tick(Player* player) {
 
 		if (result.hitWall && player->autoJumpEnabled) autoJump(player, before, result.attempted, accl);
 	}
+
+	updateFootsteps(player);
 }
 
 void Player_FrameUpdate(Player* player, float dt) {
@@ -152,7 +172,9 @@ void Player_PlaceBlock(Player* player) {
 
 void Player_BreakBlock(Player* player) {
 	if (player->world && player->blockInActionRange && player->breakPlaceTimeout < 0.f) {
+		Block block = World_GetBlock(player->world, player->viewRayCast.x, player->viewRayCast.y, player->viewRayCast.z);
 		World_SetBlock(player->world, player->viewRayCast.x, player->viewRayCast.y, player->viewRayCast.z, Block_Air);
+		Sound_PlayBlock("dig", block, 1.0f, 0.8f);
 	}
 	if (player->breakPlaceTimeout < 0.f) player->breakPlaceTimeout = PLAYER_PLACE_REPLACE_TIMEOUT;
 }

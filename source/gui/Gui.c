@@ -1,4 +1,5 @@
 #include <gui/Gui.h>
+#include <audio/Sound.h>
 
 #include <stdarg.h>
 
@@ -107,7 +108,10 @@ bool Gui_Button(float size, const char* label, ...) {
 	relativeX += w + paddingX;
 	currentRow.highestElement = MAX(currentRow.highestElement, BUTTON_HEIGHT);
 
-	if (input.keysup & KEY_TOUCH && Gui_WasCursorInside(x, y, w, BUTTON_HEIGHT)) return true;
+	if (input.keysup & KEY_TOUCH && Gui_WasCursorInside(x, y, w, BUTTON_HEIGHT)){
+		Sound_Play("random/click", 0.6f, 1.0f);
+		return true;
+	}
 
 	return false;
 }

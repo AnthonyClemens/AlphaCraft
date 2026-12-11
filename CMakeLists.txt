@@ -34,6 +34,9 @@ target_include_directories(core PUBLIC include)
 # Treat sloppy C as errors, and catch undefined behavior at runtime in tests.
 target_compile_options(core PRIVATE -Wall -Wextra -Werror -fsanitize=undefined)
 target_link_options(core PUBLIC -fsanitize=undefined)
+if(UNIX)
+    target_link_libraries(core PUBLIC m)
+endif()
 
 # Test-only, never linked into the game.
 add_library(testsupport STATIC

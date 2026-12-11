@@ -273,6 +273,37 @@ bool Block_Opaque(Block block, uint8_t metadata) {
 	}
 }
 
+const char* Block_SoundMaterial(Block block) {
+	switch (block) {
+		case Block_Grass:
+		case Block_Dirt:
+		case Block_Farmland:
+		case Block_Leaves:
+		case Block_Sapling:
+		case Block_SugarCane: return "grass";
+		case Block_Gravel:
+		case Block_Clay: return "gravel";
+		case Block_Sand: return "sand";
+		case Block_Wool: return "cloth";
+		case Block_Snow:
+		case Block_SnowLayer: return "snow";
+		case Block_Log:
+		case Block_Planks:
+		case Block_Bookshelf:
+		case Block_Chest:
+		case Block_CraftingTable:
+		case Block_WoodStairs:
+		case Block_WoodDoor:
+		case Block_Ladder:
+		case Block_Fence:
+		case Block_Jukebox:
+		case Block_SignPost:
+		case Block_WallSign:
+		case Block_WoodPressurePlate: return "wood";
+		default: return "stone";
+	}
+}
+
 const char* BlockNames[BLOCK_ID_LIMIT] = {
     [Block_Air] = "Air",
     [Block_Stone] = "Stone",

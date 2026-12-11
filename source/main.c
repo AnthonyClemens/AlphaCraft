@@ -5,6 +5,8 @@
 
 #include <3ds.h>
 
+#include <audio/Music.h>
+#include <audio/Sound.h>
 #include <misc/Crash.h>
 #include <core/Clock.h>
 #include <GameStates.h>
@@ -74,6 +76,8 @@ int main() {
 	gfxSet3D(true);
 
 	romfsInit();
+	Music_Init();
+	Sound_Init();
 
 	SuperFlatGen flatGen;
 	SmeaGen smeaGen;
@@ -249,6 +253,7 @@ int main() {
 			}
 		}
 		Gui_InputData(inputData);
+		Music_Update(dt, gamestate == GameState_Playing);
 	}
 
 	if (gamestate != GameState_SelectWorld) releaseWorld(&chunkWorker, &savemgr, world);
@@ -269,6 +274,8 @@ int main() {
 	ChunkWorker_Deinit(&chunkWorker);
 
 	Renderer_Deinit();
+	Sound_Deinit();
+	Music_Deinit();
 
 	romfsExit();
 

@@ -18,4 +18,7 @@ void Block_GetColor(Block block, uint8_t metadata, Direction direction, uint8_t 
 
 bool Block_Opaque(Block block, uint8_t metadata);
 
+// Folder name shared by sounds/dig and sounds/step: "grass", "stone", "wood"...
+const char* Block_SoundMaterial(Block block);
+
 extern const char* BlockNames[BLOCK_ID_LIMIT];  // NULL for unused IDs
